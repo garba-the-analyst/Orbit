@@ -1,4 +1,5 @@
-import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { User } from '../users/user.entity';
 import { UUID_TYPE, DATETIME } from '../database/column-types';
 
 /** Customer complaint submitted through the app. Admins review and resolve these. */
@@ -17,6 +18,11 @@ export class Complaint {
   @Index('IDX_complaints_userId')
   @Column({ type: UUID_TYPE })
   userId: string;
+
+  /** Foreign key to the filer (matches FK_complaints_userId in the migration). Not loaded unless asked for. */
+  @ManyToOne(() => User, { onDelete: 'CASCADE', nullable: false })
+  @JoinColumn({ name: 'userId', foreignKeyConstraintName: 'FK_complaints_userId' })
+  user?: User;
 
   /** What the complaint is about. */
   @Column({ type: 'varchar', length: 50 })
@@ -41,6 +47,10 @@ export class Complaint {
   /** Which admin handled it. */
   @Column({ type: UUID_TYPE, nullable: true })
   handledById: string | null;
+
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'handledById', foreignKeyConstraintName: 'FK_complaints_handledById' })
+  handledBy?: User | null;
 
   @Column({ type: DATETIME, nullable: true })
   resolvedAt: Date | null;

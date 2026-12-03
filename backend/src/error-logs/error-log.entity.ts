@@ -1,4 +1,5 @@
-import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { User } from '../users/user.entity';
 import { UUID_TYPE } from '../database/column-types';
 
 /** Client-side error captured from the web or mobile app and sent to the server.
@@ -32,6 +33,10 @@ export class ErrorLog {
   @Index('IDX_error_logs_userId')
   @Column({ type: UUID_TYPE, nullable: true })
   userId: string | null;
+
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'userId', foreignKeyConstraintName: 'FK_error_logs_userId' })
+  user?: User | null;
 
   /** The user's role at the time. */
   @Column({ type: 'varchar', length: 20, nullable: true })

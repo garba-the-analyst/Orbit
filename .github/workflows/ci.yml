@@ -27,13 +27,15 @@ jobs:
         env:
           DATABASE_URL: postgres://orbit:orbit@localhost:5432/orbit_test
       - name: Migrations apply cleanly and match the entities
+        # A fresh, empty database: the Postgres tests above already built the schema in orbit_test.
         run: |
+          PGPASSWORD=orbit psql -h localhost -U orbit -d postgres -c 'CREATE DATABASE orbit_migrations'
           npm run migration:run
           npm run migration:generate -- src/database/migrations/Drift 2>&1 | tee drift.log
           grep -q "No changes in database schema" drift.log
         env:
           DB_TYPE: postgres
-          DATABASE_URL: postgres://orbit:orbit@localhost:5432/orbit_test
+          DATABASE_URL: postgres://orbit:orbit@localhost:5432/orbit_migrations
   mobile:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: mobile } }
