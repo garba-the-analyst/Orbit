@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseFloatPipe, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
 import { Role } from '../common/enums';
@@ -20,6 +20,17 @@ export class OrdersController {
   @Post()
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateOrderDto) {
     return this.orders.create(user, dto);
+  }
+
+  @Roles(...BUYERS)
+  @ApiOperation({ summary: 'What an ORBIT rider delivery from this shop to a point costs (distance and today’s petrol price)' })
+  @Get('delivery-quote')
+  deliveryQuote(
+    @Query('shopId', ParseUUIDPipe) shopId: string,
+    @Query('lat', ParseFloatPipe) lat: number,
+    @Query('lng', ParseFloatPipe) lng: number,
+  ) {
+    return this.orders.deliveryQuote(shopId, lat, lng);
   }
 
   @Roles(...BUYERS)

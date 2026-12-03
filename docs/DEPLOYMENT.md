@@ -88,3 +88,5 @@ Fares for rides, parcels and freight follow the live petrol price (see `backend/
 - Minimum driver take-home per job (after the 10% commission): bicycle 1,000, motorbike 1,000, rickshaw 1,500, car 2,000, van 5,000, truck 15,000, lorry 35,000, long-haul 120,000 naira. If the metered fare is lower, the fare is lifted so the driver still gets that amount. Edit `minDriverPay` in `common/catalog.ts`.
 - Heavy hauls add a loading and unloading charge by weight (`loading` in the catalogue, e.g. truck 4,000 + 1,500 per tonne).
 - The booking screen shows the petrol price used, any loading charge, and what the driver earns.
+
+Shop orders delivered by an ORBIT rider use the same engine: priced as a motorbike trip from the shop to the pin the customer drops (road distance estimated at 1.3x the straight line), with the live petrol price and the rider's minimum take-home. The basket calls `GET /api/orders/delivery-quote` once a location is pinned, and the order is priced the same way on the server. If the shop or the customer has no pin, the flat `ORBIT_DELIVERY_FEE` / `COURIER_PAYOUT` apply.

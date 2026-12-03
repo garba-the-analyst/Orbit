@@ -325,6 +325,8 @@ R('GET', '/favourites', (c) => (db.favs[need(c).id] ?? []).map((id) => byId(db.s
 R('PUT', '/favourites/:id', (c) => { const l = (db.favs[need(c).id] ??= []); if (!l.includes(c.p.id)) l.push(c.p.id); return OK; });
 R('DELETE', '/favourites/:id', (c) => { db.favs[need(c).id] = (db.favs[need(c).id] ?? []).filter((x) => x !== c.p.id); return OK; });
 
+R('GET', '/orders/delivery-quote', () => ({ fee: ORBIT_FEE, currency: 'NGN', distanceM: null, fuelPricePerLitre: 900 }));
+
 R('POST', '/orders', (c) => {
   const u = need(c);
   const b = c.b;

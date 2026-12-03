@@ -35,8 +35,10 @@ import {
   Role,
   ShopStatus,
 } from '../common/enums';
-import { dominantGoods, fleetOfOrNull } from '../common/catalog';
-import { marketOf } from '../common/markets';
+import { dominantGoods, fleetOfOrNull, VEHICLE_SPECS } from '../common/catalog';
+import { computeFare } from '../common/fare';
+import { haversineM, Market, marketOf } from '../common/markets';
+import { FuelService } from '../pricing/fuel.service';
 import { computeCharges, scaleAmount } from '../common/money';
 import { derivePin, pinMatches } from '../common/pin.util';
 import { config } from '../config/config';
@@ -86,12 +88,39 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
     private readonly geo: GeoService,
     private readonly location: LocationService,
     private readonly vehicles: VehiclesService,
+    private readonly fuel: FuelService,
   ) {
     // Drivers' positions flow to the customers whose orders they are carrying.
     this.location.onUpdate((riderId, pos) => this.relayCourierPosition(riderId, pos));
   }
 
   /** Which orders each driver is on, cached briefly so a stream of position pings is not a stream of queries. */
+  /**
+   * What an ORBIT rider delivery costs. Priced like a motorbike trip from the shop to the customer: distance (by road,
+   * estimated at 1.3x the straight line), the live petrol price, and the rider's guaranteed minimum. Without both
+   * pins it falls back to the flat default fee.
+   */
+  courierCharge(shop: { lat: number | null; lng: number | null }, market: Market, lat?: number | null, lng?: number | null) {
+    if (lat == null || lng == null || shop.lat == null || shop.lng == null) {
+      return { fee: scaleAmount(config.business.orbitDeliveryFee, market), courierPayout: scaleAmount(config.business.courierPayout, market), distanceM: null as number | null, fuelPrice: this.fuel.current().price };
+    }
+    const spec = VEHICLE_SPECS.MOTORCYCLE;
+    const distanceM = Math.round(haversineM({ lat: shop.lat, lng: shop.lng }, { lat, lng }) * 1.3);
+    const f = computeFare({
+      tariff: spec.tariff, market, distanceM, durationS: Math.round(distanceM / ((spec.avgKmh * 1000) / 3600)), surge: 1,
+      commissionBps: config.trips.commissionBps, vehicle: spec, fuel: this.fuel.current(),
+    });
+    return { fee: f.fare, courierPayout: f.driverEarning, distanceM, fuelPrice: this.fuel.current().price };
+  }
+
+  /** Delivery price shown to the customer before they order. */
+  async deliveryQuote(shopId: string, lat: number, lng: number) {
+    const shop = await this.shops.findOne({ where: { id: shopId, status: ShopStatus.APPROVED } });
+    if (!shop) throw new NotFoundException('Shop not found.');
+    const c = this.courierCharge(shop, marketOf(shop.country), lat, lng);
+    return { fee: c.fee, currency: marketOf(shop.country).currency, distanceM: c.distanceM, fuelPricePerLitre: c.fuelPrice };
+  }
+
   private readonly activeCache = new Map<string, { until: number; targets: Array<{ orderId: string; customerId: string }> }>();
 
   private async relayCourierPosition(riderId: string, pos: Position) {
@@ -261,8 +290,7 @@ export class OrdersService implements OnModuleInit, OnModuleDestroy {
       fulfilment: dto.fulfilment,
       merchantDeliveryFee: shop.deliveryFee,
       commissionBps: config.business.commissionBps,
-      orbitDeliveryFee: scaleAmount(config.business.orbitDeliveryFee, market),
-      courierPayout: scaleAmount(config.business.courierPayout, market),
+      ...(() => { const c = this.courierCharge(shop, market, dto.deliveryLat, dto.deliveryLng); return { orbitDeliveryFee: c.fee, courierPayout: c.courierPayout }; })(),
     });
     const goods = products.filter((p) => p.kind !== 'SERVICE');
     const goodsType = dominantGoods(goods.map((p) => p.goodsType));

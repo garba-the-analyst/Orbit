@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { IonBackButton, IonButtons, IonContent, IonHeader, IonPage, IonToolbar, onIonViewWillEnter } from '@ionic/vue';
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '../../api/endpoints';
 import type { Fulfilment } from '../../api/types';
@@ -31,6 +31,18 @@ const refreshing = ref(false);
 const cur = ref(cfg.currency);
 const m = (n: number) => money(n, cur.value);
 const dropPoint = ref<Point | null>(null);
+/** The rider fee for the chosen drop-off, priced by distance and today's petrol price. Null until a pin is chosen. */
+const riderQuote = ref<{ fee: number; distanceM: number | null } | null>(null);
+watch([dropPoint, () => cart.shop?.id], async ([pt, shopId]) => {
+  riderQuote.value = null;
+  if (!pt || !shopId) return;
+  try {
+    const q = await api.deliveryQuote(shopId, pt.lat, pt.lng);
+    if (dropPoint.value === pt) riderQuote.value = { fee: q.fee, distanceM: q.distanceM };
+  } catch {
+    /* keep the flat starting fee; the server prices the order itself */
+  }
+});
 const picking = ref(false);
 
 const shop = computed(() => cart.shop);
@@ -49,7 +61,7 @@ const options = computed<Option[]>(() => {
     { value: 'PICKUP', title: 'Pick up', text: `Collect from ${s.address}`, fee: 0 },
   ];
   if (s.offersDelivery) list.push({ value: 'MERCHANT_DELIVERY', title: 'Shop delivers', text: `${s.name} brings it to you`, fee: s.deliveryFee });
-  list.push({ value: 'ORBIT_COURIER', title: 'ORBIT rider', text: 'A verified rider collects and brings it, with live tracking', fee: (cfg.config.markets.find((k) => k.currency === cur.value)?.orbitDeliveryFee ?? cfg.orbitDeliveryFee) });
+  list.push({ value: 'ORBIT_COURIER', title: 'ORBIT rider', text: riderQuote.value?.distanceM ? `A verified rider brings it, about ${(riderQuote.value.distanceM / 1000).toFixed(1)} km, with live tracking` : 'A verified rider collects and brings it, with live tracking. Final price is set by distance once you pin your location', fee: riderQuote.value?.fee ?? (cfg.config.markets.find((k) => k.currency === cur.value)?.orbitDeliveryFee ?? cfg.orbitDeliveryFee) });
   return list;
 });
 const deliveryFee = computed(() => options.value.find((o) => o.value === fulfilment.value)?.fee ?? 0);

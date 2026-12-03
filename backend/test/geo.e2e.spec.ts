@@ -100,6 +100,11 @@ describe('driver location and live tracking of an order', () => {
       shopId: shop.id, items: [{ productId: product.id, qty: 1 }], fulfilment: 'ORBIT_COURIER', deliveryAddress: '12 Allen Avenue, Ikeja', deliveryLat: IKEJA.lat, deliveryLng: IKEJA.lng,
     }).expect(201);
     const id = created.body.order.id;
+    // The rider fee is priced by distance and today's petrol price, and matches what the customer was quoted.
+    const q = (await api().get(`/api/orders/delivery-quote?shopId=${shop.id}&lat=${IKEJA.lat}&lng=${IKEJA.lng}`).set(bearer(customer)).expect(200)).body;
+    expect(q.distanceM).toBeGreaterThan(1000);
+    expect(created.body.order.deliveryFee).toBe(q.fee);
+    expect(q.fee).toBeGreaterThanOrEqual(1112); // the rider's ₦1,000 minimum after commission
     await api().post(`/api/payments/${created.body.payment.reference}/simulate`).set(bearer(customer)).send({ outcome: 'success' }).expect(200);
     await api().post(`/api/merchant/orders/${id}/accept`).set(bearer(owner)).send({}).expect(200);
 

@@ -104,6 +104,7 @@ export const api = {
 
   createOrder: (body: CreateOrderBody) => post<{ order: OrderView; payment: PaymentIntent }>('/orders', body),
   orders: () => get<OrderView[]>('/orders'),
+  deliveryQuote: (shopId: string, lat: number, lng: number) => get<{ fee: number; currency: string; distanceM: number | null; fuelPricePerLitre: number }>(`/orders/delivery-quote?shopId=${shopId}&lat=${lat}&lng=${lng}`),
   order: (id: string) => get<OrderView>(`/orders/${id}`),
   orderTracking: (id: string) => get<{ orderId?: string; status: string; courier: { lat: number; lng: number; heading: number | null; updatedAt: string } | null }>(`/orders/${id}/tracking`),
   reorder: (id: string) => get<{ shopId: string; items: Array<{ productId: string; qty: number }>; skipped?: string[] }>(`/orders/${id}/reorder`),
