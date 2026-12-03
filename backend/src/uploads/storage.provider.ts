@@ -1,5 +1,8 @@
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { StoredFile } from './stored-file.entity';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import { config } from '../config/config';
@@ -60,6 +63,38 @@ export class LocalStorageProvider implements StorageProvider {
   }
 }
 
+/**
+ * Files inside the database. Survives restarts and redeploys on hosts with a throw-away disk (Render free tier), with
+ * no extra account to set up. Pictures are served by FilesController; documents are never served.
+ */
+@Injectable()
+export class DatabaseStorageProvider implements StorageProvider {
+  constructor(@InjectRepository(StoredFile) private readonly files: Repository<StoredFile>) {}
+
+  async put(key: string, data: Buffer, contentType = 'image/webp'): Promise<string> {
+    await this.files.save(this.files.create({ key, area: 'public', contentType, data }));
+    return `${config.uploads.publicBase}/api/files/${key}`;
+  }
+
+  async delete(key: string): Promise<void> {
+    await this.files.delete({ key, area: 'public' });
+  }
+
+  async putPrivate(key: string, data: Buffer, contentType: string): Promise<void> {
+    await this.files.save(this.files.create({ key, area: 'private', contentType, data }));
+  }
+
+  async getPrivate(key: string): Promise<Buffer> {
+    const f = await this.files.findOne({ where: { key, area: 'private' } });
+    if (!f) throw new Error('File not found');
+    return f.data;
+  }
+
+  async deletePrivate(key: string): Promise<void> {
+    await this.files.delete({ key, area: 'private' });
+  }
+}
+
 /** Any S3-compatible bucket: Cloudflare R2, Amazon S3, Supabase Storage, MinIO. */
 @Injectable()
 export class S3StorageProvider implements StorageProvider {
@@ -109,5 +144,10 @@ export class S3StorageProvider implements StorageProvider {
   }
 }
 
-/** Picks the provider from STORAGE_DRIVER. */
-export const storageFactory = () => (config.storage.driver === 's3' ? new S3StorageProvider() : new LocalStorageProvider());
+/** Picks the provider from STORAGE_DRIVER (s3, db or local). */
+export const storageFactory = (files: Repository<StoredFile>): StorageProvider =>
+  config.storage.driver === 's3'
+    ? new S3StorageProvider()
+    : config.storage.driver === 'db'
+      ? new DatabaseStorageProvider(files)
+      : new LocalStorageProvider();

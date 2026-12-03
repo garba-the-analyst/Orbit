@@ -133,7 +133,8 @@ export const config = {
     dir: process.env.UPLOAD_DIR ?? './data/uploads',
     maxBytes: int('UPLOAD_MAX_BYTES', 6 * 1024 * 1024),
     /** If set (for example https://api.example.com), image URLs are absolute; otherwise they are relative. */
-    publicBase: (process.env.PUBLIC_BASE_URL ?? '').replace(/\/$/, ''),
+    // Render sets RENDER_EXTERNAL_URL automatically, so pictures work there without any extra setting.
+    publicBase: (process.env.PUBLIC_BASE_URL ?? process.env.RENDER_EXTERNAL_URL ?? '').replace(/\/$/, ''),
     /** Where private documents (ID, licences, vehicle papers) live when STORAGE_DRIVER=local. Never served publicly. */
     privateDir: process.env.UPLOAD_PRIVATE_DIR ?? './data/private',
     maxDocBytes: int('UPLOAD_MAX_DOC_BYTES', 5 * 1024 * 1024),
@@ -146,7 +147,8 @@ export const config = {
    * the public one serves pictures, the private one is only ever read by the API.
    */
   storage: {
-    driver: (process.env.STORAGE_DRIVER ?? 'local') as 'local' | 's3',
+    // Hosted (production) defaults to the database so pictures survive restarts; local development defaults to disk.
+    driver: (process.env.STORAGE_DRIVER ?? (nodeEnv === 'production' ? 'db' : 'local')) as 'local' | 's3' | 'db',
     s3: {
       endpoint: process.env.S3_ENDPOINT ?? '',
       region: process.env.S3_REGION ?? 'auto',

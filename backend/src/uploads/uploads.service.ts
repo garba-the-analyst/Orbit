@@ -2,7 +2,7 @@ import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
-import { In, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { STORAGE, StorageProvider } from './storage.provider';
 import { Upload } from './upload.entity';
 
@@ -86,9 +86,11 @@ export class UploadsService {
   async assertOwned(ownerId: string, urls: Array<string | null | undefined>): Promise<void> {
     const wanted = [...new Set(urls.filter((u): u is string => !!u))];
     if (wanted.length === 0) return;
-    const found = await this.uploads.find({ where: { ownerId, url: In(wanted) }, select: { url: true } });
-    const ok = new Set(found.map((f) => f.url));
-    const bad = wanted.find((u) => !ok.has(u));
+    // Compare by path so a picture still matches whether the client holds the absolute or the relative form of its URL.
+    const path = (u: string) => u.replace(/^https?:\/\/[^/]+/, '');
+    const found = await this.uploads.find({ where: { ownerId }, select: { url: true } });
+    const ok = new Set(found.map((f) => path(f.url)));
+    const bad = wanted.find((u) => !ok.has(path(u)));
     if (bad) throw new BadRequestException('One of the pictures was not uploaded from your account. Upload it again.');
   }
 }

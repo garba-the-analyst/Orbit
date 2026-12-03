@@ -65,6 +65,25 @@ function messageFrom(body: unknown, status: number): string {
   return 'That did not work. Try again.';
 }
 
+/**
+ * Picture links the server returns can be relative ("/uploads/x.webp"). The app is served from a different address
+ * than the API (Netlify vs Render), so a relative link would point at the wrong host and show a broken image.
+ * Every JSON response passes through here and gets absolute picture links.
+ */
+const FILE_PREFIXES = ['/uploads/', '/api/files/'];
+function absolutize<T>(value: T): T {
+  if (typeof value === 'string') {
+    return (FILE_PREFIXES.some((p) => value.startsWith(p)) ? `${SOCKET_URL}${value}` : value) as T;
+  }
+  if (Array.isArray(value)) return value.map(absolutize) as T;
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) out[k] = absolutize(v);
+    return out as T;
+  }
+  return value;
+}
+
 async function send(method: string, path: string, body?: unknown, form?: FormData): Promise<Response> {
   // Demo build: answer from the built-in fake backend instead of the network.
   if (DEMO) {
@@ -112,13 +131,13 @@ async function send(method: string, path: string, body?: unknown, form?: FormDat
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await send(method, path, body);
   if (res.status === 204) return undefined as T;
-  return (await res.json().catch(() => null)) as T;
+  return absolutize((await res.json().catch(() => null)) as T);
 }
 
 /** A list endpoint that reports the full count in X-Total-Count, so screens can page. */
 export async function getPage<T>(path: string): Promise<{ items: T[]; total: number }> {
   const res = await send('GET', path);
-  const data = ((await res.json().catch(() => [])) as unknown) ?? [];
+  const data = absolutize(((await res.json().catch(() => [])) as unknown) ?? []);
   const items = Array.isArray(data) ? (data as T[]) : ((data as { items?: T[] }).items ?? []);
   const total = Number(res.headers.get('X-Total-Count') ?? (data as { total?: number }).total ?? items.length);
   return { items, total };
@@ -129,7 +148,7 @@ export async function upload<T>(path: string, file: Blob, filename = 'upload.jpg
   const form = new FormData();
   form.append('file', file, filename);
   const res = await send('POST', path, undefined, form);
-  return (await res.json()) as T;
+  return absolutize((await res.json()) as T);
 }
 
 /** Fetches a protected file (e.g. a private document, for an admin) as an object URL. */
