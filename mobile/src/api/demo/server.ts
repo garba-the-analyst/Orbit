@@ -509,6 +509,15 @@ R('POST', '/admin/trips/:id/unlock-pin', (c) => { admin(c); return OK; });
 R('POST', '/admin/trips/:id/cancel', (c) => { admin(c); const t = tripOf(c.p.id); Object.assign(t, { status: 'CANCELLED', cancelledMs: nowMs(), cancelledBy: 'ADMIN', cancelReason: c.b.reason ?? null }); db.offers = db.offers.filter((o) => o.tripId !== t.id); emit('trip.updated', 'offers.changed'); return OK; });
 R('GET', '/admin/sos', (c) => { admin(c); return db.sos.filter((s) => s.status === (c.q.status ?? 'OPEN')).map((s) => { const p = user(s.userId); const t = byId(db.trips, s.tripId); return { id: s.id, status: s.status, raisedBy: s.raisedBy, note: s.note, lat: s.lat, lng: s.lng, at: s.at, resolvedAt: s.resolvedAt, person: p ? { name: p.name, phone: p.phone, role: p.role } : null, trip: t ? { id: t.id, code: t.code, status: t.status, kind: t.kind, pickup: t.pickup.address, drop: t.drop.address, vehicle: t.vehicleType } : null }; }); });
 R('POST', '/admin/sos/:id/resolve', (c) => { admin(c); Object.assign(byId(db.sos, c.p.id)!, { status: 'RESOLVED', resolvedAt: iso(), resolution: c.b.note }); emit('admin.changed'); return OK; });
+const demoFuel = { price: 900, refPrice: 900, source: 'default' as 'default' | 'auto' | 'manual', updatedAt: null as string | null, auto: true, lastCheckAt: null, lastCheckError: null };
+R('GET', '/admin/pricing', (c) => { admin(c); return demoFuel; });
+R('PUT', '/admin/pricing', (c) => {
+  admin(c);
+  if (c.b.price !== undefined) Object.assign(demoFuel, { price: Math.round(num(c.b.price)), source: 'manual', updatedAt: new Date().toISOString(), auto: false });
+  if (c.b.auto !== undefined) demoFuel.auto = !!c.b.auto;
+  return demoFuel;
+});
+R('POST', '/admin/pricing/refresh', (c) => { admin(c); return demoFuel; });
 R('GET', '/admin/promos', (c) => { admin(c); return db.promos; });
 R('POST', '/admin/promos', (c) => { admin(c); if (db.promos.some((p) => p.code === c.b.code)) throw E(409, 'That code already exists.'); const p = { id: uid('pr'), code: c.b.code, type: c.b.type, value: c.b.value, maxDiscount: c.b.maxDiscount ?? null, currency: 'NGN', validUntil: c.b.validDays ? iso(nowMs() + c.b.validDays * 864e5) : null, maxUses: c.b.maxUses ?? null, uses: 0, active: true }; db.promos.unshift(p); return p; });
 R('POST', '/admin/promos/:id/activate', (c) => { admin(c); const p = byId(db.promos, c.p.id)!; p.active = true; return p; });

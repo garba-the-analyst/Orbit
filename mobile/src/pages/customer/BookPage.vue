@@ -302,6 +302,9 @@ async function submit(acceptedSurge = chosen.value!.surge) {
                   </button>
                 </li>
               </ul>
+              <p v-if="chosen?.breakdown && quote.fuel" class="small muted fuelnote">
+                Priced with petrol at {{ money(quote.fuel.pricePerLitre, quote.currency) }}/litre<template v-if="chosen.breakdown.fuelAdjust"> ({{ chosen.breakdown.fuelAdjust > 0 ? '+' : '' }}{{ money(chosen.breakdown.fuelAdjust, quote.currency) }} on this fare)</template><template v-if="chosen.breakdown.loading"> · includes {{ money(chosen.breakdown.loading, quote.currency) }} for loading and unloading</template> · driver earns {{ money(chosen.breakdown.driverEarns, quote.currency) }}<template v-if="chosen.breakdown.driverMinimumApplied"> (minimum guaranteed)</template>.
+              </p>
             </template>
             <p v-else class="small muted">{{ formError }}</p>
           </section>
@@ -337,6 +340,9 @@ async function submit(acceptedSurge = chosen.value!.surge) {
 </template>
 
 <style scoped>
+.fuelnote {
+  margin-top: 10px;
+}
 .book {
   display: flex;
   flex-direction: column;

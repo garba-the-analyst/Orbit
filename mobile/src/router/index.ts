@@ -80,6 +80,7 @@ const routes: RouteRecordRaw[] = [
     ],
   },
   { path: '/a/orders', component: () => import('../pages/admin/AdminOrdersPage.vue') },
+  { path: '/a/pricing', component: () => import('../pages/admin/PricingPage.vue') },
   { path: '/a/promos', component: () => import('../pages/admin/PromosPage.vue') },
   { path: '/a/admins', component: () => import('../pages/admin/AdminsPage.vue') },
 

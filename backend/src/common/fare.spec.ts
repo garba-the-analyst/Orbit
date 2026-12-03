@@ -63,3 +63,41 @@ describe('promoDiscount', () => {
     expect(promoDiscount({ type: 'FLAT', value: 900, maxDiscount: null }, 400, 1000)).toBe(400);
   });
 });
+
+describe('fuel, driver minimum and loading', () => {
+  const car = VEHICLE_SPECS.CAR;
+  const run = (v: typeof car, price: number, km: number, kg: number | null = null) =>
+    computeFare({ ...base, tariff: v.tariff, vehicle: v, fuel: { price, refPrice: 900 }, distanceM: km * 1000, durationS: km * 150, weightKg: kg });
+
+  it('prices the distance with the live petrol price', () => {
+    const at900 = run(car, 900, 20);
+    const at1200 = run(car, 1200, 20);
+    expect(at900.fuelAdjust).toBe(0);
+    expect(at1200.fuelAdjust).toBe(Math.round((300 / car.kmPerL) * 20)); // 300 more per litre over 11 km/litre
+    expect(at1200.fare).toBeGreaterThan(at900.fare);
+    expect(run(car, 600, 20).fare).toBeLessThan(at900.fare);
+  });
+
+  it('never leaves the driver below their minimum, even on a short hop', () => {
+    const f = run(car, 900, 1);
+    expect(f.driverFloorApplied).toBe(true);
+    expect(f.driverEarning).toBeGreaterThanOrEqual(2000);
+    expect(run(VEHICLE_SPECS.MOTORCYCLE, 900, 1).driverEarning).toBeGreaterThanOrEqual(1000);
+  });
+
+  it('charges loading labour on heavy hauls by weight, and none on light vehicles', () => {
+    const light = run(VEHICLE_SPECS.MOTORCYCLE, 900, 5, 10);
+    expect(light.handling).toBe(0);
+    const van = VEHICLE_SPECS.VAN;
+    const small = run(van, 900, 10, 200).handling;
+    const big = run(van, 900, 10, 1000).handling;
+    expect(small).toBe(van.loading.base + Math.round((van.loading.perTonne * 200) / 1000));
+    expect(big).toBeGreaterThan(small);
+  });
+
+  it('gives the same fare as before at the reference price', () => {
+    const plain = computeFare({ ...base, tariff: car.tariff, distanceM: 20_000, durationS: 3000 });
+    expect(run(car, 900, 20).fare).toBeGreaterThanOrEqual(plain.fare);
+    expect(run(car, 900, 20).distanceFare).toBe(plain.distanceFare);
+  });
+});

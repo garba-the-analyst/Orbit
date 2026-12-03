@@ -340,7 +340,9 @@ describe('parcels and freight', () => {
     const q = (await api().post('/api/trips/quote').set(bearer(ada)).send({ kind: 'PARCEL', pickup: A, drop: B, weightKg: 3000, goodsType: 'BUILDING' }).expect(200)).body;
     const opt = q.options.find((o: { vehicleType: string }) => o.vehicleType === 'TRUCK');
     expect(opt).toMatchObject({ fleet: 'HEAVY', surge: 1, driversNearby: 1, available: true });
-    const expected = computeFare({ tariff: VEHICLE_SPECS.TRUCK.tariff, market: MARKETS.NG, distanceM: q.route.distanceM, durationS: opt.durationS, surge: 1, commissionBps: config.trips.commissionBps });
+    const expected = computeFare({ tariff: VEHICLE_SPECS.TRUCK.tariff, market: MARKETS.NG, distanceM: q.route.distanceM, durationS: opt.durationS, surge: 1, commissionBps: config.trips.commissionBps, vehicle: VEHICLE_SPECS.TRUCK, fuel: { price: config.fuel.defaultPrice, refPrice: config.fuel.referencePrice }, weightKg: 3000 });
+    expect(opt.breakdown.loading).toBe(4000 + 1500 * 3); // loading and unloading labour for three tonnes
+    expect(opt.breakdown.driverEarns).toBe(expected.driverEarning);
     expect(opt.fare).toBe(expected.fare);
 
     const t = (await requestParcel(ada, { vehicleType: 'TRUCK', goodsType: 'BUILDING', weightKg: 3000, paymentMethod: 'CASH' }).expect(201)).body;

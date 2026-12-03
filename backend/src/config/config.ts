@@ -175,6 +175,18 @@ export const config = {
     timeoutMs: int('GEO_TIMEOUT_MS', 4000),
   },
 
+  /**
+   * Petrol price used in fares. The vehicle tariffs are calibrated at referencePrice; the live price moves them up or
+   * down. The live price is refreshed automatically from `sources` (JSON {price} or a web page), and an admin can pin it.
+   */
+  fuel: {
+    referencePrice: num('FUEL_REFERENCE_PRICE', 900),
+    defaultPrice: num('FUEL_PRICE', 900),
+    autoUpdate: (process.env.FUEL_AUTO_UPDATE ?? 'true') === 'true',
+    refreshHours: num('FUEL_REFRESH_HOURS', 6),
+    sources: (process.env.FUEL_PRICE_URLS ?? 'https://www.globalpetrolprices.com/Nigeria/gasoline_prices/').split(',').map((u) => u.trim()).filter(Boolean),
+  },
+
   trips: {
     commissionBps: int('TRIP_COMMISSION_BPS', 1000),
     offerTtlSec: int('OFFER_TTL_SEC', 20),

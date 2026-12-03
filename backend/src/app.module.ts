@@ -22,6 +22,7 @@ import { GeoModule } from './geo/geo.module';
 import { FavouritesModule } from './favourites/favourites.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { OrdersModule } from './orders/orders.module';
+import { PricingModule } from './pricing/pricing.module';
 import { PaymentsModule } from './payments/payments.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { SeedService } from './seed/seed.service';
@@ -111,6 +112,7 @@ function databaseOptions() {
     LegalModule,
     AuditModule,
     AccountModule,
+    PricingModule,
     ComplaintsModule,
     ErrorLogsModule,
   ],

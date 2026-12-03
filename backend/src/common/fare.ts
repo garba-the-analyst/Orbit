@@ -11,6 +11,9 @@ import { scaleAmount } from './money';
 
 export type Tariff = VehicleSpec['tariff'];
 
+/** What the vehicle burns and what the job demands, from the catalogue. */
+export type FareVehicle = Pick<VehicleSpec, 'kmPerL' | 'loading' | 'minDriverPay' | 'fleet'>;
+
 export interface FareInput {
   tariff: Tariff;
   market: Market;
@@ -19,6 +22,12 @@ export interface FareInput {
   /** 1 means no surge. */
   surge: number;
   commissionBps: number;
+  /** The vehicle's fuel economy, loading charge and driver minimum. Omit to price on the plain tariff. */
+  vehicle?: FareVehicle;
+  /** Live petrol price per litre and the price the tariffs were calibrated at, both in whole naira. */
+  fuel?: { price: number; refPrice: number };
+  /** Weight of the goods, for the loading charge on heavy hauls. */
+  weightKg?: number | null;
 }
 
 export interface FareBreakdown {
@@ -29,6 +38,14 @@ export interface FareBreakdown {
   surge: number;
   /** What the surge added, in currency units (0 when there is none). */
   surgeAmount: number;
+  /** What today's fuel price added to (or took off) the distance part of the fare. */
+  fuelAdjust: number;
+  /** Loading and unloading labour (heavy hauls only). */
+  handling: number;
+  /** The least the driver takes home for this job. */
+  minDriverPay: number;
+  /** True when the fare was lifted so the driver still takes home the minimum. */
+  driverFloorApplied: boolean;
   /** The total the customer is quoted, before any promotion. */
   fare: number;
   commission: number;
@@ -36,20 +53,34 @@ export interface FareBreakdown {
 }
 
 export function computeFare(i: FareInput): FareBreakdown {
+  const v = i.vehicle;
   const base = scaleAmount(i.tariff.base, i.market);
-  const perKm = scaleAmount(i.tariff.perKm, i.market);
-  const perMin = scaleAmount(i.tariff.perMin, i.market);
   const minFare = scaleAmount(i.tariff.minFare, i.market);
+  const perMin = scaleAmount(i.tariff.perMin, i.market);
+  const perKmBase = scaleAmount(i.tariff.perKm, i.market);
+  // Fuel: the distance rate moves with the live pump price, never below 40% of the calibrated rate.
+  const fuelPerKm = v && i.fuel && v.kmPerL > 0 ? scaleAmount((i.fuel.price - i.fuel.refPrice) / v.kmPerL, i.market) : 0;
+  const perKm = Math.max(perKmBase * 0.4, perKmBase + fuelPerKm);
   const distanceFare = Math.round((perKm * i.distanceM) / 1000);
+  const fuelAdjust = distanceFare - Math.round((perKmBase * i.distanceM) / 1000);
   const timeFare = Math.round((perMin * i.durationS) / 60);
-  const beforeSurge = Math.max(minFare, base + distanceFare + timeFare);
+  // Heavy hauls also pay for the labour of loading and unloading, by weight.
+  const handling = v && v.fleet === 'HEAVY' && v.loading.base > 0
+    ? scaleAmount(v.loading.base + (v.loading.perTonne * (i.weightKg ?? 0)) / 1000, i.market)
+    : 0;
+  const minDriverPay = v ? scaleAmount(v.minDriverPay, i.market) : 0;
+  // Smallest fare that still leaves the driver their minimum after commission.
+  const driverFloor = minDriverPay > 0 ? Math.ceil((minDriverPay * 10_000) / Math.max(1, 10_000 - i.commissionBps)) : 0;
+  const metered = base + distanceFare + timeFare + handling;
+  const beforeSurge = Math.max(minFare, metered, driverFloor);
   const withSurge = beforeSurge * i.surge;
   const step = Math.max(1, i.market.fareRounding);
   const fare = Math.ceil(Math.round(withSurge * 100) / 100 / step) * step; // round up, ignoring float dust
   const unsurged = Math.ceil(beforeSurge / step) * step;
   const commission = Math.round((fare * i.commissionBps) / 10_000);
   return {
-    base, distanceFare, timeFare, minFare,
+    base, distanceFare, timeFare, minFare, fuelAdjust, handling, minDriverPay,
+    driverFloorApplied: driverFloor > Math.max(minFare, metered),
     surge: i.surge,
     surgeAmount: Math.max(0, fare - unsurged),
     fare, commission, driverEarning: fare - commission,

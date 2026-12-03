@@ -74,3 +74,17 @@ Hardening list: real payment gateway and signed webhooks, rate limits tuned to t
 ## Environment reference
 
 See `backend/.env.example`. Required in production: `JWT_SECRET`, `PIN_SECRET`, `WEBHOOK_SECRET` (32+ characters each), `DATABASE_URL` and `DB_TYPE=postgres`, `CORS_ORIGINS`.
+
+## Pictures
+
+Pictures (profile photos, shop covers, product photos, vehicle photos) are stored in the database by default in production (`STORAGE_DRIVER=db`), so they survive restarts on hosts with a throw-away disk such as Render's free tier. Render supplies `RENDER_EXTERNAL_URL` automatically, which the API uses to build picture links; set `PUBLIC_BASE_URL` only if you use a custom domain. For heavy use, switch to an S3-compatible bucket (`STORAGE_DRIVER=s3`, see above). Pictures are served from `/api/files/...`; private documents are never served.
+
+## Fares, fuel and driver pay
+
+Fares for rides, parcels and freight follow the live petrol price (see `backend/src/common/fare.ts`):
+
+- Each vehicle has a fuel economy (km per litre). The per-km rate is calibrated at `FUEL_REFERENCE_PRICE` (default 900 naira/litre) and moves by `(live price - reference) / km per litre` for every kilometre. Bicycles use no fuel.
+- The live price is refreshed automatically every `FUEL_REFRESH_HOURS` (default 6) from `FUEL_PRICE_URLS` (comma-separated; a JSON `{ "price": 1000 }` endpoint or a web page showing a naira price). If every source fails the last good price is kept. An admin can pin a price or switch auto-update off under **More > Fuel & fares**. `FUEL_PRICE` is the starting value, `FUEL_AUTO_UPDATE=false` disables the fetch.
+- Minimum driver take-home per job (after the 10% commission): bicycle 1,000, motorbike 1,000, rickshaw 1,500, car 2,000, van 5,000, truck 15,000, lorry 35,000, long-haul 120,000 naira. If the metered fare is lower, the fare is lifted so the driver still gets that amount. Edit `minDriverPay` in `common/catalog.ts`.
+- Heavy hauls add a loading and unloading charge by weight (`loading` in the catalogue, e.g. truck 4,000 + 1,500 per tonne).
+- The booking screen shows the petrol price used, any loading charge, and what the driver earns.

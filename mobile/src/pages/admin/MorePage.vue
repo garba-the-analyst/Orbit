@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { IonContent, IonIcon, IonPage } from '@ionic/vue';
-import { chevronForward, peopleOutline, pricetagOutline, receiptOutline, personCircleOutline } from 'ionicons/icons';
+import { chevronForward, peopleOutline, pricetagOutline, receiptOutline, speedometerOutline, personCircleOutline } from 'ionicons/icons';
 import { computed } from 'vue';
 import { useAuth } from '../../stores/auth';
 
 const auth = useAuth();
 const links = computed(() => [
   { to: '/a/orders', icon: receiptOutline, title: 'Shop orders', text: 'Every marketplace order, with PIN unlock.' },
+  { to: '/a/pricing', icon: speedometerOutline, title: 'Fuel & fares', text: 'Live petrol price that drives trip and delivery fares.' },
   { to: '/a/promos', icon: pricetagOutline, title: 'Promo codes', text: 'Create and switch off discounts for trips.' },
   ...(auth.user?.isSuperAdmin ? [{ to: '/a/admins', icon: peopleOutline, title: 'Admin team', text: 'Add or remove the people who run ORBIT.' }] : []),
   { to: '/a/account', icon: personCircleOutline, title: 'My account', text: 'Password, theme and sign out.' },

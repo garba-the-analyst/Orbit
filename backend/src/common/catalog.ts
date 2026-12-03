@@ -14,6 +14,15 @@ export interface VehicleSpec {
   maxWeightKg: number;
   /** Fare tariff in whole naira. fare = max(minFare, base + perKm * km + perMin * minutes). */
   tariff: { base: number; perKm: number; perMin: number; minFare: number };
+  /**
+   * Fuel economy in km per litre (0 = no fuel, e.g. a bicycle). The tariff's perKm is calibrated at the reference fuel
+   * price (config.fuel.referencePrice); the live fare moves with the fuel price by (price - reference) / kmPerL per km.
+   */
+  kmPerL: number;
+  /** Loading and unloading labour for heavy hauls, in whole naira: base + perTonne x weight. Zero for the light fleet. */
+  loading: { base: number; perTonne: number };
+  /** The least the driver takes home for any job, in whole naira, after ORBIT's commission. */
+  minDriverPay: number;
   /** Average speed used for estimates when routing is offline, in km/h. */
   avgKmh: number;
   /** How far from the pickup we will look for this kind of vehicle, in kilometres. */
@@ -24,41 +33,49 @@ export interface VehicleSpec {
 export const VEHICLE_SPECS: Record<VehicleType, VehicleSpec> = {
   BICYCLE: {
     type: 'BICYCLE', label: 'Bicycle', fleet: 'LIGHT', passengers: 0, maxWeightKg: 10,
+    kmPerL: 0, loading: { base: 0, perTonne: 0 }, minDriverPay: 1000,
     tariff: { base: 150, perKm: 50, perMin: 3, minFare: 250 }, avgKmh: 14, searchRadiusKm: 3,
     blurb: 'Small parcels over short distances',
   },
   MOTORCYCLE: {
     type: 'MOTORCYCLE', label: 'Motorbike', fleet: 'LIGHT', passengers: 1, maxWeightKg: 25,
+    kmPerL: 35, loading: { base: 0, perTonne: 0 }, minDriverPay: 1000,
     tariff: { base: 200, perKm: 70, perMin: 5, minFare: 300 }, avgKmh: 30, searchRadiusKm: 6,
     blurb: 'Fastest through traffic. One passenger or a small parcel',
   },
   KEKE: {
     type: 'KEKE', label: 'Rickshaw', fleet: 'LIGHT', passengers: 3, maxWeightKg: 150,
+    kmPerL: 20, loading: { base: 0, perTonne: 0 }, minDriverPay: 1500,
     tariff: { base: 250, perKm: 90, perMin: 6, minFare: 400 }, avgKmh: 26, searchRadiusKm: 6,
     blurb: 'Up to 3 passengers, or bulky parcels',
   },
   CAR: {
     type: 'CAR', label: 'Car', fleet: 'LIGHT', passengers: 4, maxWeightKg: 200,
+    kmPerL: 11, loading: { base: 0, perTonne: 0 }, minDriverPay: 2000,
     tariff: { base: 500, perKm: 150, perMin: 10, minFare: 800 }, avgKmh: 32, searchRadiusKm: 8,
     blurb: 'Comfortable, up to 4 passengers',
   },
   VAN: {
     type: 'VAN', label: 'Pickup / van', fleet: 'HEAVY', passengers: 0, maxWeightKg: 1000,
+    kmPerL: 8, loading: { base: 1500, perTonne: 1000 }, minDriverPay: 5000,
     tariff: { base: 2500, perKm: 250, perMin: 15, minFare: 3500 }, avgKmh: 35, searchRadiusKm: 25,
     blurb: 'Furniture, appliances, up to 1 tonne',
   },
   TRUCK: {
     type: 'TRUCK', label: 'Truck', fleet: 'HEAVY', passengers: 0, maxWeightKg: 5000,
+    kmPerL: 3.5, loading: { base: 4000, perTonne: 1500 }, minDriverPay: 15000,
     tariff: { base: 8000, perKm: 400, perMin: 20, minFare: 12000 }, avgKmh: 40, searchRadiusKm: 50,
     blurb: 'House moves and stock, up to 5 tonnes',
   },
   LORRY: {
     type: 'LORRY', label: 'Lorry', fleet: 'HEAVY', passengers: 0, maxWeightKg: 15000,
+    kmPerL: 2.5, loading: { base: 8000, perTonne: 2000 }, minDriverPay: 35000,
     tariff: { base: 20000, perKm: 700, perMin: 30, minFare: 30000 }, avgKmh: 45, searchRadiusKm: 100,
     blurb: 'Bulk cargo, building materials, up to 15 tonnes',
   },
   LONG_HAUL: {
     type: 'LONG_HAUL', label: 'Long-haul trailer', fleet: 'HEAVY', passengers: 0, maxWeightKg: 40000,
+    kmPerL: 2, loading: { base: 15000, perTonne: 2500 }, minDriverPay: 120000,
     tariff: { base: 50000, perKm: 1100, perMin: 40, minFare: 100000 }, avgKmh: 55, searchRadiusKm: 300,
     blurb: 'Inter-city freight, up to 40 tonnes',
   },

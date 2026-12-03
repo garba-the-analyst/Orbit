@@ -18,6 +18,7 @@ import { DataSource, In, IsNull, MoreThan, Repository } from 'typeorm';
 import { AuthUser } from '../common/auth.decorators';
 import { GOODS_SPECS, VEHICLE_SPECS, VehicleSpec } from '../common/catalog';
 import { isUniqueViolation } from '../common/db-errors';
+import { FuelService } from '../pricing/fuel.service';
 import { computeFare, FareBreakdown, promoDiscount, surgeMultiplier } from '../common/fare';
 import { LedgerKind, LedgerParty, PaymentMethod, Role, TripKind, TripStatus, VehicleType } from '../common/enums';
 import { haversineM, MARKETS, Market, marketAt, marketOf } from '../common/markets';
@@ -64,6 +65,8 @@ const newCode = () => {
 export interface QuoteOption {
   vehicleType: string; label: string; blurb: string; fleet: string; passengers: number; maxWeightKg: number;
   fare: number; surge: number; surgeAmount: number; durationS: number;
+  /** How the fare is made up, in currency units, so the app can show it. */
+  breakdown: { base: number; distance: number; time: number; fuelAdjust: number; loading: number; surge: number; driverMinimumApplied: boolean; driverEarns: number };
   etaMin: number | null; driversNearby: number; available: boolean;
 }
 
@@ -95,6 +98,7 @@ export class TripsService implements OnModuleInit {
     private readonly events: TripEvents,
     private readonly realtime: RealtimeService,
     private readonly notifications: NotificationsService,
+    private readonly fuel: FuelService,
   ) {}
 
   onModuleInit() {
@@ -151,7 +155,7 @@ export class TripsService implements OnModuleInit {
     const durationS = this.durationFor(route, spec);
     const avail = await this.matching.availability(spec.type, pickup, weightKg);
     const surge = spec.fleet === 'LIGHT' ? surgeMultiplier(avail.demand, avail.supply, config.trips.maxSurge) : 1;
-    const at = (s: number): FareBreakdown => computeFare({ tariff: spec.tariff, market, distanceM: route.distanceM, durationS, surge: s, commissionBps: config.trips.commissionBps });
+    const at = (s: number): FareBreakdown => computeFare({ tariff: spec.tariff, market, distanceM: route.distanceM, durationS, surge: s, commissionBps: config.trips.commissionBps, vehicle: spec, fuel: this.fuel.current(), weightKg });
     return { durationS, avail, surge, at };
   }
 
@@ -164,13 +168,17 @@ export class TripsService implements OnModuleInit {
       const f = p.at(p.surge);
       return {
         vehicleType: spec.type, label: spec.label, blurb: spec.blurb, fleet: spec.fleet, passengers: spec.passengers, maxWeightKg: spec.maxWeightKg,
-        fare: f.fare, surge: p.surge, surgeAmount: f.surgeAmount, durationS: p.durationS,
+        fare: f.fare, breakdown: {
+          base: f.base, distance: f.distanceFare, time: f.timeFare, fuelAdjust: f.fuelAdjust, loading: f.handling,
+          surge: f.surgeAmount, driverMinimumApplied: f.driverFloorApplied, driverEarns: f.driverEarning,
+        }, surge: p.surge, surgeAmount: f.surgeAmount, durationS: p.durationS,
         etaMin: p.avail.nearestM === null ? null : Math.max(1, Math.ceil(((p.avail.nearestM * 1.3) / 1000 / spec.avgKmh) * 60)),
         driversNearby: p.avail.supply, available: p.avail.supply > 0,
       };
     }));
     return {
       kind: dto.kind, currency: market.currency, country: market.code,
+      fuel: { pricePerLitre: this.fuel.current().price, source: this.fuel.current().source, updatedAt: this.fuel.current().updatedAt },
       route: { distanceM: route.distanceM, durationS: route.durationS, geometry: geometryOf(route.geometry), source: route.source },
       options,
     };

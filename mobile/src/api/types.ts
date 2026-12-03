@@ -249,6 +249,8 @@ export interface QuoteOption {
   fare: number;
   surge: number;
   surgeAmount: number;
+  /** How the fare is made up. Absent in the offline demo. */
+  breakdown?: { base: number; distance: number; time: number; fuelAdjust: number; loading: number; surge: number; driverMinimumApplied: boolean; driverEarns: number };
   durationS: number;
   etaMin: number | null;
   driversNearby: number;
@@ -258,6 +260,7 @@ export interface Quote {
   kind: TripKind;
   currency: string;
   country: string;
+  fuel?: { pricePerLitre: number; source: string; updatedAt: string | null };
   route: { distanceM: number; durationS: number; geometry: Array<[number, number]>; source: string };
   options: QuoteOption[];
 }
@@ -680,3 +683,13 @@ export interface RegisterBody {
 
 /** Fallback only: the live list comes from /config (`categories`). */
 export const SHOP_CATEGORIES = ['Food', 'Groceries', 'Farm produce', 'Fashion', 'Beauty & Health', 'Gadgets', 'Home & Hardware', 'Stationery', 'Services'] as const;
+
+export interface FuelPrice {
+  price: number;
+  refPrice: number;
+  source: 'default' | 'auto' | 'manual';
+  updatedAt: string | null;
+  auto: boolean;
+  lastCheckAt: string | null;
+  lastCheckError: string | null;
+}
